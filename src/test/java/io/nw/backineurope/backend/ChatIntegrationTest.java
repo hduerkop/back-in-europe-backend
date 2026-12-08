@@ -25,7 +25,7 @@ class ChatIntegrationTest {
     @Autowired DialogueService service;
 
     @Test void servesRequestsAndRejectsInvalidInput() throws Exception {
-        when(provider.reply(any(), any())).thenReturn("The forge is warm.");
+        when(provider.reply(any(), any())).thenReturn("{\"intent\":\"continue\",\"reply\":\"The forge is warm.\"}");
         HttpClient client = HttpClient.newHttpClient();
         HttpResponse<String> health = client.send(HttpRequest.newBuilder(uri("/health")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
@@ -43,6 +43,20 @@ class ChatIntegrationTest {
                 "{\"character\":\"blacksmith\",\"language\":\"en\",\"message\":\"" + "x".repeat(501) + "\",\"history\":[]}").statusCode());
         assertEquals(400, post(client, "{").statusCode());
         assertEquals(413, post(client, "x".repeat(16385)).statusCode());
+    }
+
+    @Test void humanDialogueReturnsDistinctEndAndReply() throws Exception {
+        when(provider.reply(any(), any())).thenReturn(
+                "{\"intent\":\"end\",\"reply\":\"\"}",
+                "{\"intent\":\"continue\",\"reply\":\"end\"}");
+        HttpClient client = HttpClient.newHttpClient();
+        String request = "{\"character\":\"blacksmith\",\"language\":\"de\",\"message\":\"Auf Wiedersehen\",\"history\":[]}";
+        HttpResponse<String> end = post(client, request);
+        assertEquals(200, end.statusCode());
+        assertEquals("{\"intent\":\"end\"}", end.body());
+        HttpResponse<String> literal = post(client, request);
+        assertEquals(200, literal.statusCode());
+        assertEquals("{\"reply\":\"end\"}", literal.body());
     }
 
     @Test void translationEndpointReturnsEnglishWithoutProvider() throws Exception {

@@ -81,6 +81,13 @@ class OpenAiProvider implements DialogueProvider, TranslationProvider {
                     "required", List.of("intent"), "additionalProperties", false);
             parameters.put("text", Map.of("format",
                     Map.of("type", "json_schema", "name", horse ? "horse_reaction" : "cattle_reaction", "strict", true, "schema", schema)));
+        } else {
+            Map<String, Object> schema = Map.of("type", "object",
+                    "properties", Map.of("intent", Map.of("type", "string", "enum", List.of("continue", "end")),
+                            "reply", Map.of("type", "string")),
+                    "required", List.of("intent", "reply"), "additionalProperties", false);
+            parameters.put("text", Map.of("format",
+                    Map.of("type", "json_schema", "name", "npc_dialogue", "strict", true, "schema", schema)));
         }
         String payload = json.writeValueAsString(parameters);
         HttpRequest httpRequest = HttpRequest.newBuilder(endpoint)

@@ -24,9 +24,10 @@ class OpenAiProviderTest {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/responses", exchange -> {
             sent.set(mapper.readTree(exchange.getRequestBody()));
-            byte[] body = ("{\"status\":\"completed\",\"output\":[{\"type\":\"message\","
-                    + "\"content\":[{\"type\":\"output_text\",\"text\":\"Welcome.\"}]}]}")
-                    .getBytes(StandardCharsets.UTF_8);
+            String text = "ui_translation".equals(sent.get().path("text").path("format").path("name").asString())
+                    ? "{\"town\":\"Skalanes\"}" : "{\"intent\":\"continue\",\"reply\":\"Welcome.\"}";
+            byte[] body = mapper.writeValueAsBytes(Map.of("status", "completed", "output", List.of(
+                    Map.of("type", "message", "content", List.of(Map.of("type", "output_text", "text", text))))));
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
@@ -37,15 +38,22 @@ class OpenAiProviderTest {
             OpenAiProvider provider = new OpenAiProvider(mapper, "test-key", "test-model", uri);
             ChatRequest request = new ChatRequest("blacksmith", "en", "Hello",
                     List.of(new ChatRequest.Turn("user", "First"), new ChatRequest.Turn("assistant", "Second")));
-            assertEquals("Welcome.", provider.reply("Stay in character", request));
+            assertEquals("{\"intent\":\"continue\",\"reply\":\"Welcome.\"}", provider.reply("Stay in character", request));
             assertEquals("test-model", sent.get().path("model").asString());
             assertEquals("Stay in character", sent.get().path("instructions").asString());
             assertEquals(3, sent.get().path("input").size());
             assertTrue(!sent.get().path("store").asBoolean());
+            JsonNode dialogueFormat = sent.get().path("text").path("format");
+            assertEquals("npc_dialogue", dialogueFormat.path("name").asString());
+            assertTrue(dialogueFormat.path("strict").asBoolean());
+            assertEquals(2, dialogueFormat.path("schema").path("required").size());
+            assertTrue(!dialogueFormat.path("schema").path("additionalProperties").asBoolean());
+            assertEquals("continue", dialogueFormat.path("schema").path("properties").path("intent").path("enum").get(0).asString());
+            assertEquals("end", dialogueFormat.path("schema").path("properties").path("intent").path("enum").get(1).asString());
             OpenAiProvider luna = new OpenAiProvider(mapper, "test-key", "gpt-6-luna", uri);
-            assertEquals("Welcome.", luna.reply("Stay in character", request));
+            assertEquals("{\"intent\":\"continue\",\"reply\":\"Welcome.\"}", luna.reply("Stay in character", request));
             assertEquals("none", sent.get().path("reasoning").path("effort").asString());
-            assertEquals("Welcome.", luna.translate("German", "{\"town\":\"Skalanes\"}"));
+            assertEquals("{\"town\":\"Skalanes\"}", luna.translate("German", "{\"town\":\"Skalanes\"}"));
             JsonNode format = sent.get().path("text").path("format");
             assertEquals("ui_translation", format.path("name").asString());
             assertTrue(format.path("strict").asBoolean());

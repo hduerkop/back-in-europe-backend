@@ -2,6 +2,7 @@ package io.nw.backineurope.backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +13,7 @@ class NpcPersonalityTest {
         List<String> instructions = new ArrayList<>();
         DialogueService service = new DialogueService((prompt, request) -> {
             instructions.add(prompt);
-            return "A peaceful day.";
+            return "{\"intent\":\"continue\",\"reply\":\"A peaceful day.\"}";
         });
         String[] ids = {"blacksmith", "stable_boy", "milkmaid", "innkeeper", "innkeeper_wife"};
         String[] names = {"Hakon", "Leif", "Sigrid", "Olav", "Ingrid"};
@@ -34,9 +35,21 @@ class NpcPersonalityTest {
         List<String> instructions = new ArrayList<>();
         DialogueService service = new DialogueService((prompt, request) -> {
             instructions.add(prompt);
-            return "Guten Tag.";
+            return "{\"intent\":\"continue\",\"reply\":\"Guten Tag.\"}";
         });
         service.reply(new ChatRequest("blacksmith", "de", "Hallo", List.of()));
         assertTrue(instructions.get(0).contains("Reply in German."));
+        assertTrue(instructions.get(0).contains("also asks a question must continue"));
+    }
+
+    @Test void validatesHumanResponsesRatherThanClosingOnMalformedOutput() {
+        ChatRequest request = new ChatRequest("blacksmith", "de", "Auf Wiedersehen", List.of());
+        for (String invalid : List.of("{\"intent\":\"end\",\"reply\":\"unexpected\"}",
+                "{\"intent\":\"continue\",\"reply\":\" \"}", "{\"intent\":\"end\"}",
+                "{\"intent\":\"unknown\",\"reply\":\"\"}", "not json",
+                "{\"intent\":\"end\",\"reply\":\"\",\"extra\":1}")) {
+            DialogueService service = new DialogueService((prompt, message) -> invalid);
+            assertThrows(IllegalStateException.class, () -> service.reply(request));
+        }
     }
 }

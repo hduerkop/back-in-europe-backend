@@ -10,6 +10,8 @@ import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 class DialogueService {
@@ -24,6 +26,7 @@ class DialogueService {
     private final DialogueProvider provider;
     private final Deque<Long> requestTimes = new ArrayDeque<>();
     private boolean active;
+    private final ObjectMapper json = new ObjectMapper();
 
     DialogueService(DialogueProvider provider) { this.provider = provider; }
 
@@ -48,7 +51,7 @@ class DialogueService {
                     + ". Keep the character and historical rules.";
             if ("bull".equals(request.character())) instructions += "\n" + strings.getString("bull_intent");
             String answer = provider.reply(instructions, request);
-            if (!validText(answer, 2000)) throw new IllegalStateException("Invalid provider response");
+            if (!validText(answer, cow || horse ? 2000 : 16384)) throw new IllegalStateException("Invalid provider response");
             answer = answer.trim();
             if (cow || horse) {
                 if (!(cow ? CATTLE_INTENTS : HORSE_INTENTS).contains(answer)) {
@@ -56,7 +59,19 @@ class DialogueService {
                 }
                 return new Result(null, answer);
             }
-            return new Result(answer, null);
+            try {
+                JsonNode result = json.readTree(answer);
+                if (result == null || !result.isObject() || result.size() != 2
+                        || !result.path("intent").isString() || !result.path("reply").isString())
+                    throw new IllegalStateException("Invalid NPC response");
+                String intent = result.path("intent").asString();
+                String reply = result.path("reply").asString().trim();
+                if ("end".equals(intent) && reply.isEmpty()) return new Result(null, "end");
+                if ("continue".equals(intent) && validText(reply, 2000)) return new Result(reply, null);
+                throw new IllegalStateException("Invalid NPC response");
+            } catch (tools.jackson.core.JacksonException e) {
+                throw new IllegalStateException("Invalid NPC response", e);
+            }
         } finally {
             synchronized (this) { active = false; }
         }

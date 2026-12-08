@@ -39,6 +39,11 @@ information. NPC personality and setting instructions live in
 `src\main\resources\dialogue_en.properties`. Responses are probabilistic:
 historical accuracy, future-topic rejection and character consistency are not
 guaranteed, even with character-specific instructions.
+Human NPC replies use the same request to classify clear farewells or
+departures as conversation endings. Ordinary remarks continue, and a message
+containing a question should still receive a reply. This classification is
+probabilistic and works with messages in the selected language. Update both
+the app and backend together: older apps do not understand human end signals.
 The app can request English, German or its device language. The first request
 for a non-English locale sends English UI strings to OpenAI for translation
 (and incurs API costs). Generated JSON is saved in `translations\<locale>.json`
