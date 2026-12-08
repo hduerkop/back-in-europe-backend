@@ -42,6 +42,7 @@ guaranteed. Only English is supported for now.
 Messages to cows are also sent to OpenAI for intent classification: endings
 close the dialogue, while questions and other remarks receive a local moo
 with a curious, contented, puzzled, or neutral tone.
+Bjorn the bull uses a separate, short-tempered personality for classification.
 
 Run `.\gradlew.bat test` for local tests, which use a fake provider and do not
 consume OpenAI credits.

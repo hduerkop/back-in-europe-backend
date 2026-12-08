@@ -67,10 +67,11 @@ class ChatIntegrationTest {
     @Test void everyCowHasAValidClassificationRoute() throws Exception {
         when(provider.reply(contains("Choose a cow"), any())).thenReturn("end");
         HttpClient client = HttpClient.newHttpClient();
-        for (String cow : new String[]{"cow_one", "cow_two", "cow_three", "cow_four"}) {
+        for (String cow : new String[]{"cow_one", "cow_two", "cow_three", "cow_four", "bull"}) {
             assertEquals(200, post(client, "{\"character\":\"" + cow
                     + "\",\"language\":\"en\",\"message\":\"bye\",\"history\":[]}").statusCode());
         }
+        verify(provider).reply(contains("short-tempered"), any());
     }
 
     private URI uri(String path) { return URI.create("http://127.0.0.1:" + port + path); }

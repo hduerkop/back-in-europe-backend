@@ -15,8 +15,8 @@ import org.springframework.web.server.ResponseStatusException;
 class DialogueService {
     private static final Set<String> CHARACTERS =
             Set.of("blacksmith", "stable_boy", "milkmaid", "innkeeper", "innkeeper_wife",
-                    "cow_one", "cow_two", "cow_three", "cow_four");
-    private static final Set<String> COWS = Set.of("cow_one", "cow_two", "cow_three", "cow_four");
+                    "cow_one", "cow_two", "cow_three", "cow_four", "bull");
+    private static final Set<String> COWS = Set.of("cow_one", "cow_two", "cow_three", "cow_four", "bull");
     private final DialogueProvider provider;
     private final Deque<Long> requestTimes = new ArrayDeque<>();
     private boolean active;
@@ -39,6 +39,7 @@ class DialogueService {
             boolean cow = COWS.contains(request.character());
             String instructions = cow ? strings.getString("cow_intent")
                     : strings.getString("instructions") + "\n" + strings.getString(request.character());
+            if ("bull".equals(request.character())) instructions += "\n" + strings.getString("bull_intent");
             String answer = provider.reply(instructions, request);
             if (!validText(answer, 2000)) throw new IllegalStateException("Invalid provider response");
             answer = answer.trim();
