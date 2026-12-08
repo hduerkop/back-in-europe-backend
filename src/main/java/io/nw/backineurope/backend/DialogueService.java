@@ -14,14 +14,18 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 class DialogueService {
     private static final Set<String> CHARACTERS =
-            Set.of("blacksmith", "stable_boy", "milkmaid", "innkeeper", "innkeeper_wife");
+            Set.of("blacksmith", "stable_boy", "milkmaid", "innkeeper", "innkeeper_wife",
+                    "cow_one", "cow_two", "cow_three", "cow_four");
+    private static final Set<String> COWS = Set.of("cow_one", "cow_two", "cow_three", "cow_four");
     private final DialogueProvider provider;
     private final Deque<Long> requestTimes = new ArrayDeque<>();
     private boolean active;
 
     DialogueService(DialogueProvider provider) { this.provider = provider; }
 
-    String reply(ChatRequest request) {
+    record Result(String reply, String intent) {}
+
+    Result reply(ChatRequest request) {
         validate(request);
         synchronized (this) {
             long now = System.currentTimeMillis();
@@ -32,10 +36,19 @@ class DialogueService {
         }
         try {
             ResourceBundle strings = ResourceBundle.getBundle("dialogue", Locale.ENGLISH);
-            String instructions = strings.getString("instructions") + "\n" + strings.getString(request.character());
+            boolean cow = COWS.contains(request.character());
+            String instructions = cow ? strings.getString("cow_intent")
+                    : strings.getString("instructions") + "\n" + strings.getString(request.character());
             String answer = provider.reply(instructions, request);
             if (!validText(answer, 2000)) throw new IllegalStateException("Invalid provider response");
-            return answer.trim();
+            answer = answer.trim();
+            if (cow) {
+                if (!Set.of("question", "affirmative", "confused", "other", "end").contains(answer)) {
+                    throw new IllegalStateException("Invalid cow intent");
+                }
+                return new Result(null, answer);
+            }
+            return new Result(answer, null);
         } finally {
             synchronized (this) { active = false; }
         }

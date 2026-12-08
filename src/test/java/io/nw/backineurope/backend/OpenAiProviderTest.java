@@ -41,6 +41,9 @@ class OpenAiProviderTest {
             assertEquals("Stay in character", sent.get().path("instructions").asString());
             assertEquals(3, sent.get().path("input").size());
             assertTrue(!sent.get().path("store").asBoolean());
+            OpenAiProvider luna = new OpenAiProvider(mapper, "test-key", "gpt-6-luna", uri);
+            assertEquals("Welcome.", luna.reply("Stay in character", request));
+            assertEquals("none", sent.get().path("reasoning").path("effort").asString());
         } finally { server.stop(0); }
     }
 

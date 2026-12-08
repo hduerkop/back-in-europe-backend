@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,8 +47,10 @@ class OpenAiProvider implements DialogueProvider {
         List<Map<String, String>> input = new ArrayList<>();
         for (ChatRequest.Turn turn : request.history()) input.add(Map.of("role", turn.role(), "content", turn.content()));
         input.add(Map.of("role", "user", "content", request.message()));
-        String payload = json.writeValueAsString(Map.of("model", model, "instructions", instructions,
+        Map<String, Object> parameters = new HashMap<>(Map.of("model", model, "instructions", instructions,
                 "input", input, "max_output_tokens", 300, "store", false));
+        if ("gpt-6-luna".equals(model)) parameters.put("reasoning", Map.of("effort", "none"));
+        String payload = json.writeValueAsString(parameters);
         HttpRequest httpRequest = HttpRequest.newBuilder(endpoint)
                 .timeout(Duration.ofSeconds(25))
                 .header("Authorization", "Bearer " + key)

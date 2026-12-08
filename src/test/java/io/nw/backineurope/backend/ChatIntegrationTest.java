@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.contains;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -42,6 +43,34 @@ class ChatIntegrationTest {
                 "{\"character\":\"blacksmith\",\"language\":\"en\",\"message\":\"" + "x".repeat(501) + "\",\"history\":[]}").statusCode());
         assertEquals(400, post(client, "{").statusCode());
         assertEquals(413, post(client, "x".repeat(16385)).statusCode());
+    }
+
+    @Test void cowMessagesReturnValidatedIntentRatherThanHumanDialogue() throws Exception {
+        when(provider.reply(contains("Choose a cow"), any()))
+                .thenReturn("question", "end", "other", "affirmative", "confused", "unexpected");
+        HttpClient client = HttpClient.newHttpClient();
+        String[] messages = {"How are you", "Bye", "Hello", "Do you like grass", "What's a spaceship", "Something else"};
+        String[] expected = {"question", "end", "other", "affirmative", "confused"};
+        for (int i = 0; i < messages.length; i++) {
+            HttpResponse<String> response = post(client, "{\"character\":\"cow_one\",\"language\":\"en\","
+                    + "\"message\":\"" + messages[i] + "\",\"history\":[]}");
+            if (i < expected.length) {
+                assertEquals(200, response.statusCode());
+                assertTrue(response.body().contains("\"intent\":\"" + expected[i] + "\""));
+            } else {
+                assertEquals(502, response.statusCode());
+            }
+        }
+        verify(provider, org.mockito.Mockito.times(6)).reply(contains("Choose a cow"), any());
+    }
+
+    @Test void everyCowHasAValidClassificationRoute() throws Exception {
+        when(provider.reply(contains("Choose a cow"), any())).thenReturn("end");
+        HttpClient client = HttpClient.newHttpClient();
+        for (String cow : new String[]{"cow_one", "cow_two", "cow_three", "cow_four"}) {
+            assertEquals(200, post(client, "{\"character\":\"" + cow
+                    + "\",\"language\":\"en\",\"message\":\"bye\",\"history\":[]}").statusCode());
+        }
     }
 
     private URI uri(String path) { return URI.create("http://127.0.0.1:" + port + path); }

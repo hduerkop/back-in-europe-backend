@@ -23,7 +23,8 @@ class ChatController {
     @PostMapping("/chat")
     Map<String, String> chat(@RequestBody ChatRequest request) {
         try {
-            return Map.of("reply", dialogue.reply(request));
+            DialogueService.Result result = dialogue.reply(request);
+            return result.intent() == null ? Map.of("reply", result.reply()) : Map.of("intent", result.intent());
         } catch (ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {
