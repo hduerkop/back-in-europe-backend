@@ -74,6 +74,23 @@ class ChatIntegrationTest {
         verify(provider).reply(contains("short-tempered"), any());
     }
 
+    @Test void horsesReturnOnlyHorseIntents() throws Exception {
+        when(provider.reply(contains("Choose a horse"), any())).thenReturn("approve", "other", "end", "question");
+        HttpClient client = HttpClient.newHttpClient();
+        String[] horses = {"horse_one", "horse_two", "horse_three", "horse_one"};
+        String[] intents = {"approve", "other", "end"};
+        for (int i = 0; i < horses.length; i++) {
+            HttpResponse<String> response = post(client, "{\"character\":\"" + horses[i]
+                    + "\",\"language\":\"en\",\"message\":\"hello\",\"history\":[]}");
+            if (i < intents.length) {
+                assertEquals(200, response.statusCode());
+                assertTrue(response.body().contains("\"intent\":\"" + intents[i] + "\""));
+            } else {
+                assertEquals(502, response.statusCode());
+            }
+        }
+    }
+
     private URI uri(String path) { return URI.create("http://127.0.0.1:" + port + path); }
 
     private HttpResponse<String> post(HttpClient client, String body) throws Exception {

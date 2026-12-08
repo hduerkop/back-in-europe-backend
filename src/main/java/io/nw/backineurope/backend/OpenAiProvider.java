@@ -51,13 +51,15 @@ class OpenAiProvider implements DialogueProvider {
                 "input", input, "max_output_tokens", 300, "store", false));
         if ("gpt-6-luna".equals(model)) parameters.put("reasoning", Map.of("effort", "none"));
         boolean cattle = DialogueService.isCattle(request.character());
-        if (cattle) {
+        boolean horse = DialogueService.isHorse(request.character());
+        List<String> intents = cattle ? DialogueService.CATTLE_INTENTS : DialogueService.HORSE_INTENTS;
+        if (cattle || horse) {
             Map<String, Object> schema = Map.of(
                     "type", "object",
-                    "properties", Map.of("intent", Map.of("type", "string", "enum", DialogueService.CATTLE_INTENTS)),
+                    "properties", Map.of("intent", Map.of("type", "string", "enum", intents)),
                     "required", List.of("intent"), "additionalProperties", false);
             parameters.put("text", Map.of("format",
-                    Map.of("type", "json_schema", "name", "cattle_reaction", "strict", true, "schema", schema)));
+                    Map.of("type", "json_schema", "name", horse ? "horse_reaction" : "cattle_reaction", "strict", true, "schema", schema)));
         }
         String payload = json.writeValueAsString(parameters);
         HttpRequest httpRequest = HttpRequest.newBuilder(endpoint)
@@ -98,12 +100,12 @@ class OpenAiProvider implements DialogueProvider {
                 LOG.warn("OpenAI returned no response text");
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
             }
-            if (cattle) {
+            if (cattle || horse) {
                 JsonNode classification = json.readTree(result.toString());
                 if (classification == null || !classification.isObject() || classification.size() != 1
                         || !classification.path("intent").isString()
-                        || !DialogueService.CATTLE_INTENTS.contains(classification.path("intent").asString())) {
-                    LOG.warn("OpenAI returned an invalid cattle classification");
+                        || !intents.contains(classification.path("intent").asString())) {
+                    LOG.warn("OpenAI returned an invalid animal classification");
                     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
                 }
                 return classification.path("intent").asString();

@@ -43,6 +43,9 @@ Messages to cows are also sent to OpenAI for intent classification: endings
 close the dialogue, while questions and other remarks receive a local moo
 with a curious, contented, puzzled, or neutral tone.
 Bjorn the bull uses a separate, short-tempered personality for classification.
+Horse messages are classified as approval, other, or an ending. The app usually
+shows silence for other messages, with an occasional snort, and uses an
+approving nicker for approval.
 The configured OpenAI model must support Responses API structured outputs.
 Invalid, refused, or incomplete model responses are reported as errors rather
 than silently closing the conversation.

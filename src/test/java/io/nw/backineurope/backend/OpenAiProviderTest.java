@@ -86,6 +86,17 @@ class OpenAiProviderTest {
                 content.set(invalid);
                 assertThrows(ResponseStatusException.class, () -> provider.reply("Choose a reaction", request));
             }
+            ChatRequest horse = new ChatRequest("horse_one", "en", "Would you like an apple?", List.of());
+            content.set("{\"intent\":\"approve\"}");
+            assertEquals("approve", provider.reply("Choose a horse reaction", horse));
+            format = sent.get().path("text").path("format");
+            assertEquals("horse_reaction", format.path("name").asString());
+            values = format.path("schema").path("properties").path("intent").path("enum");
+            assertEquals(DialogueService.HORSE_INTENTS.size(), values.size());
+            for (int i = 0; i < values.size(); i++)
+                assertEquals(DialogueService.HORSE_INTENTS.get(i), values.get(i).asString());
+            content.set("{\"intent\":\"question\"}");
+            assertThrows(ResponseStatusException.class, () -> provider.reply("Choose a horse reaction", horse));
         } finally { server.stop(0); }
     }
 }

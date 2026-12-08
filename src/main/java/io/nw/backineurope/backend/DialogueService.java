@@ -15,9 +15,12 @@ import org.springframework.web.server.ResponseStatusException;
 class DialogueService {
     private static final Set<String> CHARACTERS =
             Set.of("blacksmith", "stable_boy", "milkmaid", "innkeeper", "innkeeper_wife",
-                    "cow_one", "cow_two", "cow_three", "cow_four", "bull");
+                    "cow_one", "cow_two", "cow_three", "cow_four", "bull",
+                    "horse_one", "horse_two", "horse_three");
     private static final Set<String> COWS = Set.of("cow_one", "cow_two", "cow_three", "cow_four", "bull");
+    private static final Set<String> HORSES = Set.of("horse_one", "horse_two", "horse_three");
     static final List<String> CATTLE_INTENTS = List.of("question", "affirmative", "confused", "other", "end");
+    static final List<String> HORSE_INTENTS = List.of("approve", "other", "end");
     private final DialogueProvider provider;
     private final Deque<Long> requestTimes = new ArrayDeque<>();
     private boolean active;
@@ -38,18 +41,18 @@ class DialogueService {
         try {
             ResourceBundle strings = ResourceBundle.getBundle("dialogue", Locale.ENGLISH);
             boolean cow = COWS.contains(request.character());
-            String instructions = cow ? strings.getString("cow_intent")
+            boolean horse = HORSES.contains(request.character());
+            String instructions = horse ? strings.getString("horse_intent") : cow ? strings.getString("cow_intent")
                     : strings.getString("instructions") + "\n" + strings.getString(request.character());
             if ("bull".equals(request.character())) instructions += "\n" + strings.getString("bull_intent");
             String answer = provider.reply(instructions, request);
             if (!validText(answer, 2000)) throw new IllegalStateException("Invalid provider response");
             answer = answer.trim();
-            if (cow) {
-                if (!CATTLE_INTENTS.contains(answer)) {
-                    throw new IllegalStateException("Invalid cow intent");
+            if (cow || horse) {
+                if (!(cow ? CATTLE_INTENTS : HORSE_INTENTS).contains(answer)) {
+                    throw new IllegalStateException("Invalid animal intent");
                 }
-
-                            return new Result(null, answer);
+                return new Result(null, answer);
             }
             return new Result(answer, null);
         } finally {
@@ -58,6 +61,7 @@ class DialogueService {
     }
 
     static boolean isCattle(String character) { return COWS.contains(character); }
+    static boolean isHorse(String character) { return HORSES.contains(character); }
 
     private static void validate(ChatRequest request) {
         if (request == null || request.character() == null || !CHARACTERS.contains(request.character())

@@ -28,8 +28,8 @@ class ChatController {
         } catch (ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {
-            if (e instanceof IllegalStateException && "Invalid cow intent".equals(e.getMessage())) {
-                LOG.warn("NPC response failed: invalid cattle reaction");
+            if (e instanceof IllegalStateException && "Invalid animal intent".equals(e.getMessage())) {
+                LOG.warn("NPC response failed: invalid animal reaction");
             } else if (e instanceof IllegalStateException && "Invalid provider response".equals(e.getMessage())) {
                 LOG.warn("NPC response failed: empty or oversized provider response");
             } else {
