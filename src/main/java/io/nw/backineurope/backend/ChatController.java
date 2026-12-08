@@ -1,0 +1,34 @@
+package io.nw.backineurope.backend;
+
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+class ChatController {
+    private static final Logger LOG = LoggerFactory.getLogger(ChatController.class);
+    private final DialogueService dialogue;
+    ChatController(DialogueService dialogue) { this.dialogue = dialogue; }
+
+    @GetMapping("/health")
+    Map<String, Boolean> health() { return Map.of("ok", true); }
+
+    @PostMapping("/chat")
+    Map<String, String> chat(@RequestBody ChatRequest request) {
+        try {
+            return Map.of("reply", dialogue.reply(request));
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            LOG.warn("NPC response failed: {}", e.getClass().getSimpleName());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+        }
+    }
+}
