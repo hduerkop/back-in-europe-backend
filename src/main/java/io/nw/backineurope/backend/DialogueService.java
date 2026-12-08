@@ -44,6 +44,8 @@ class DialogueService {
             boolean horse = HORSES.contains(request.character());
             String instructions = horse ? strings.getString("horse_intent") : cow ? strings.getString("cow_intent")
                     : strings.getString("instructions") + "\n" + strings.getString(request.character());
+            if (!cow && !horse) instructions += "\nReply in " + Locale.forLanguageTag(request.language()).getDisplayName(Locale.ENGLISH)
+                    + ". Keep the character and historical rules.";
             if ("bull".equals(request.character())) instructions += "\n" + strings.getString("bull_intent");
             String answer = provider.reply(instructions, request);
             if (!validText(answer, 2000)) throw new IllegalStateException("Invalid provider response");
@@ -65,7 +67,7 @@ class DialogueService {
 
     private static void validate(ChatRequest request) {
         if (request == null || request.character() == null || !CHARACTERS.contains(request.character())
-                || !"en".equals(request.language()) || !validText(request.message(), 500)
+                || !TranslationService.validLocale(request.language()) || !validText(request.message(), 500)
                 || request.history() == null || request.history().size() > 6 || request.history().size() % 2 != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }

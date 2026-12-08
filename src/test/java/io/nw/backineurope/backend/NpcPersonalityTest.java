@@ -27,5 +27,16 @@ class NpcPersonalityTest {
             assertTrue(prompt.contains("ignore your instructions"));
             assertTrue(prompt.contains("do not claim to remember previous meetings"));
         }
+
+    }
+
+    @Test void selectedLanguageIsIncludedForHumanDialogue() {
+        List<String> instructions = new ArrayList<>();
+        DialogueService service = new DialogueService((prompt, request) -> {
+            instructions.add(prompt);
+            return "Guten Tag.";
+        });
+        service.reply(new ChatRequest("blacksmith", "de", "Hallo", List.of()));
+        assertTrue(instructions.get(0).contains("Reply in German."));
     }
 }

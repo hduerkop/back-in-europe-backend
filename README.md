@@ -38,7 +38,19 @@ are sent to OpenAI. They are not saved by this server, and the request sets
 information. NPC personality and setting instructions live in
 `src\main\resources\dialogue_en.properties`. Responses are probabilistic:
 historical accuracy, future-topic rejection and character consistency are not
-guaranteed, even with character-specific instructions. Only English is supported for now.
+guaranteed, even with character-specific instructions.
+The app can request English, German or its device language. The first request
+for a non-English locale sends English UI strings to OpenAI for translation
+(and incurs API costs). Generated JSON is saved in `translations\<locale>.json`
+relative to the backend working directory. Files are UTF-8 and can be edited
+while the server is running; keep the keys and formatting placeholders intact.
+Each request reads the file again, and missing keys are translated without
+overwriting existing edits. The app caches the result; reselect the language to
+refresh it. `ui_strings_en.xml` is the authoritative backend source; keep its
+keys and English values aligned with the app's bundled offline fallback when
+adding or changing UI strings. Changing existing English values does not
+automatically overwrite existing translations. Locales without installed
+text-to-speech data still have subtitles.
 Messages to cows are also sent to OpenAI for intent classification: endings
 close the dialogue, while questions and other remarks receive a local moo
 with a curious, contented, puzzled, or neutral tone.

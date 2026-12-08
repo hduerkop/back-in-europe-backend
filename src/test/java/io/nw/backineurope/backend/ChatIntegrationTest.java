@@ -45,6 +45,19 @@ class ChatIntegrationTest {
         assertEquals(413, post(client, "x".repeat(16385)).statusCode());
     }
 
+    @Test void translationEndpointReturnsEnglishWithoutProvider() throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder(uri("/translations?locale=en")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"town\":\"Skalanes\""));
+        HttpResponse<String> invalid = client.send(
+                HttpRequest.newBuilder(uri("/translations?locale=not-a-valid-locale")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(400, invalid.statusCode());
+    }
+
     @Test void cowMessagesReturnValidatedIntentRatherThanHumanDialogue() throws Exception {
         when(provider.reply(contains("Choose a cow"), any()))
                 .thenReturn("question", "end", "other", "affirmative", "confused", "unexpected");

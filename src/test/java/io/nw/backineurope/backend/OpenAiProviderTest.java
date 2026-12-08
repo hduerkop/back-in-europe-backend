@@ -45,6 +45,12 @@ class OpenAiProviderTest {
             OpenAiProvider luna = new OpenAiProvider(mapper, "test-key", "gpt-6-luna", uri);
             assertEquals("Welcome.", luna.reply("Stay in character", request));
             assertEquals("none", sent.get().path("reasoning").path("effort").asString());
+            assertEquals("Welcome.", luna.translate("German", "{\"town\":\"Skalanes\"}"));
+            JsonNode format = sent.get().path("text").path("format");
+            assertEquals("ui_translation", format.path("name").asString());
+            assertTrue(format.path("strict").asBoolean());
+            assertEquals("string", format.path("schema").path("properties").path("town").path("type").asString());
+            assertEquals(6000, sent.get().path("max_output_tokens").asInt());
         } finally { server.stop(0); }
     }
 
