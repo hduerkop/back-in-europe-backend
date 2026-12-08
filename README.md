@@ -38,7 +38,7 @@ are sent to OpenAI. They are not saved by this server, and the request sets
 information. NPC personality and setting instructions live in
 `src\main\resources\dialogue_en.properties`. Responses are probabilistic:
 historical accuracy, future-topic rejection and character consistency are not
-guaranteed. Only English is supported for now.
+guaranteed, even with character-specific instructions. Only English is supported for now.
 Messages to cows are also sent to OpenAI for intent classification: endings
 close the dialogue, while questions and other remarks receive a local moo
 with a curious, contented, puzzled, or neutral tone.
