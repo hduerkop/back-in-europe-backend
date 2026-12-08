@@ -28,7 +28,13 @@ class ChatController {
         } catch (ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {
-            LOG.warn("NPC response failed: {}", e.getClass().getSimpleName());
+            if (e instanceof IllegalStateException && "Invalid cow intent".equals(e.getMessage())) {
+                LOG.warn("NPC response failed: invalid cattle reaction");
+            } else if (e instanceof IllegalStateException && "Invalid provider response".equals(e.getMessage())) {
+                LOG.warn("NPC response failed: empty or oversized provider response");
+            } else {
+                LOG.warn("NPC response failed: {}", e.getClass().getSimpleName());
+            }
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         }
     }

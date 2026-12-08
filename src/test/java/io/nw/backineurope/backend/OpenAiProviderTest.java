@@ -10,6 +10,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
@@ -50,5 +51,41 @@ class OpenAiProviderTest {
     @Test void requiresApiKey() {
         assertThrows(IllegalStateException.class, () -> new OpenAiProvider(new ObjectMapper(), "", "model",
                 URI.create("http://127.0.0.1")));
+    }
+
+    @Test void requestsStructuredCattleIntentAndRejectsMalformedAnswers() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        AtomicReference<JsonNode> sent = new AtomicReference<>();
+        AtomicReference<String> content = new AtomicReference<>("{\"intent\":\"end\"}");
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/responses", exchange -> {
+            sent.set(mapper.readTree(exchange.getRequestBody()));
+            byte[] body = mapper.writeValueAsBytes(Map.of("status", "completed", "output", List.of(
+                    Map.of("type", "message", "content", List.of(
+                            Map.of("type", "output_text", "text", content.get()))))));
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            URI uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/responses");
+            OpenAiProvider provider = new OpenAiProvider(mapper, "test-key", "gpt-6-luna", uri);
+            ChatRequest request = new ChatRequest("bull", "en", "ok then, I'll better be going.",
+                    List.of(new ChatRequest.Turn("user", "Hello"), new ChatRequest.Turn("assistant", "MRROOO!")));
+            assertEquals("end", provider.reply("Choose a reaction", request));
+            JsonNode format = sent.get().path("text").path("format");
+            assertEquals("json_schema", format.path("type").asString());
+            assertTrue(format.path("strict").asBoolean());
+            JsonNode values = format.path("schema").path("properties").path("intent").path("enum");
+            assertEquals(DialogueService.CATTLE_INTENTS.size(), values.size());
+            for (int i = 0; i < values.size(); i++)
+                assertEquals(DialogueService.CATTLE_INTENTS.get(i), values.get(i).asString());
+            for (String invalid : List.of("{\"intent\":\"angry\"}", "{\"intent\":\"end\",\"extra\":1}",
+                    "{\"intent\":1}", "end", "")) {
+                content.set(invalid);
+                assertThrows(ResponseStatusException.class, () -> provider.reply("Choose a reaction", request));
+            }
+        } finally { server.stop(0); }
     }
 }

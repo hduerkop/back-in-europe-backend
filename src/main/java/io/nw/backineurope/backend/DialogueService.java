@@ -17,6 +17,7 @@ class DialogueService {
             Set.of("blacksmith", "stable_boy", "milkmaid", "innkeeper", "innkeeper_wife",
                     "cow_one", "cow_two", "cow_three", "cow_four", "bull");
     private static final Set<String> COWS = Set.of("cow_one", "cow_two", "cow_three", "cow_four", "bull");
+    static final List<String> CATTLE_INTENTS = List.of("question", "affirmative", "confused", "other", "end");
     private final DialogueProvider provider;
     private final Deque<Long> requestTimes = new ArrayDeque<>();
     private boolean active;
@@ -44,16 +45,19 @@ class DialogueService {
             if (!validText(answer, 2000)) throw new IllegalStateException("Invalid provider response");
             answer = answer.trim();
             if (cow) {
-                if (!Set.of("question", "affirmative", "confused", "other", "end").contains(answer)) {
+                if (!CATTLE_INTENTS.contains(answer)) {
                     throw new IllegalStateException("Invalid cow intent");
                 }
-                return new Result(null, answer);
+
+                            return new Result(null, answer);
             }
             return new Result(answer, null);
         } finally {
             synchronized (this) { active = false; }
         }
     }
+
+    static boolean isCattle(String character) { return COWS.contains(character); }
 
     private static void validate(ChatRequest request) {
         if (request == null || request.character() == null || !CHARACTERS.contains(request.character())
