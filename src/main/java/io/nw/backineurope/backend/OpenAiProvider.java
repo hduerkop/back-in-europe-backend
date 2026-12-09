@@ -40,7 +40,7 @@ class OpenAiProvider implements DialogueProvider, TranslationProvider {
         this.key = key;
         this.model = model;
         this.endpoint = endpoint;
-        if (key.isBlank()) throw new IllegalStateException("Set OPENAI_API_KEY before starting the server");
+        if (key.isBlank()) throw new IllegalStateException("Set game.openai.api-key in backend/local.properties (or OPENAI_API_KEY) before starting the server");
     }
 
     @Override public String reply(String instructions, ChatRequest request) {

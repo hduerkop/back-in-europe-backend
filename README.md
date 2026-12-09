@@ -10,12 +10,12 @@ Use Java 17 or newer. The Gradle wrapper is configured to run its daemon on
 Java 25 and can download it when necessary. From this directory in PowerShell:
 
 ```powershell
-$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'OpenAI API key')).Password
 .\gradlew.bat bootRun
 ```
 
-Keep the terminal open. The key stays in the server process environment; do not
-put it in source control or the Android application. Optionally set
+Put your key in `local.properties` (copy `local.properties.example`; the file is
+gitignored) in this directory, or set the `OPENAI_API_KEY` environment variable.
+Do not put it in source control or the Android application. Optionally set
 `OPENAI_MODEL` to another Responses API-compatible model. The server binds to
 `127.0.0.1:8787` only and has no authentication; don't expose it publicly.
 
