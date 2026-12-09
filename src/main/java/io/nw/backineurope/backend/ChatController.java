@@ -24,7 +24,9 @@ class ChatController {
     Map<String, String> chat(@RequestBody ChatRequest request) {
         try {
             DialogueService.Result result = dialogue.reply(request);
-            return result.intent() == null ? Map.of("reply", result.reply()) : Map.of("intent", result.intent());
+            if (result.intent() != null) return Map.of("intent", result.intent());
+            return result.action() == null ? Map.of("reply", result.reply())
+                    : Map.of("reply", result.reply(), "action", result.action());
         } catch (ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {

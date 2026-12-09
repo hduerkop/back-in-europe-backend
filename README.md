@@ -63,6 +63,9 @@ Bjorn the bull uses a separate, short-tempered personality for classification.
 Horse messages are classified as approval, other, or an ending. The app usually
 shows silence for other messages, with an occasional snort, and uses an
 approving nicker for approval.
+The gatekeepers (`gatekeeper_inner`, `gatekeeper_outer`) use the human schema
+plus a required `action` (`none`, `open_gate`, `close_gate`, `raise_bridge`,
+`lower_bridge`); `/chat` includes `action` in the reply only when it is not `none`.
 The configured OpenAI model must support Responses API structured outputs.
 Invalid, refused, or incomplete model responses are reported as errors rather
 than silently closing the conversation.

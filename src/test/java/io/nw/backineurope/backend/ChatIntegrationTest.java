@@ -59,6 +59,17 @@ class ChatIntegrationTest {
         assertEquals("{\"reply\":\"end\"}", literal.body());
     }
 
+    @Test void gatekeepersReturnValidatedActions() throws Exception {
+        when(provider.reply(any(), any())).thenReturn(
+                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"action\":\"lower_bridge\"}",
+                "{\"intent\":\"continue\",\"reply\":\"Closed.\",\"action\":\"none\"}");
+        HttpClient client = HttpClient.newHttpClient();
+        String body = "{\"character\":\"gatekeeper_outer\",\"language\":\"en\",\"message\":\"Lower it\",\"history\":[]}";
+        String first = post(client, body).body();
+        assertTrue(first.contains("\"action\":\"lower_bridge\"") && first.contains("\"reply\":\"Aye.\""));
+        assertEquals("{\"reply\":\"Closed.\"}", post(client, body).body());
+    }
+
     @Test void translationEndpointReturnsEnglishWithoutProvider() throws Exception {
         HttpClient client = HttpClient.newHttpClient();
         HttpResponse<String> response = client.send(

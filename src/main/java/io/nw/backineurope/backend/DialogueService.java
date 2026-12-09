@@ -18,8 +18,10 @@ class DialogueService {
     private static final Set<String> CHARACTERS =
             Set.of("blacksmith", "stable_boy", "milkmaid", "innkeeper", "innkeeper_wife",
                     "cow_one", "cow_two", "cow_three", "cow_four", "bull",
-                    "horse_one", "horse_two", "horse_three");
-    private static final Set<String> COWS = Set.of("cow_one", "cow_two", "cow_three", "cow_four", "bull");
+                    "horse_one", "horse_two", "horse_three", "gatekeeper_inner", "gatekeeper_outer");
+                        private static final Set<String> GATEKEEPERS = Set.of("gatekeeper_inner", "gatekeeper_outer");
+                        static final List<String> GATE_ACTIONS = List.of("none", "open_gate", "close_gate", "raise_bridge", "lower_bridge");
+                        private static final Set<String> COWS = Set.of("cow_one", "cow_two", "cow_three", "cow_four", "bull");
     private static final Set<String> HORSES = Set.of("horse_one", "horse_two", "horse_three");
     static final List<String> CATTLE_INTENTS = List.of("question", "affirmative", "confused", "other", "end");
     static final List<String> HORSE_INTENTS = List.of("approve", "other", "end");
@@ -30,7 +32,9 @@ class DialogueService {
 
     DialogueService(DialogueProvider provider) { this.provider = provider; }
 
-    record Result(String reply, String intent) {}
+    record Result(String reply, String intent, String action) {
+        Result(String reply, String intent) { this(reply, intent, null); }
+    }
 
     Result reply(ChatRequest request) {
         validate(request);
@@ -49,6 +53,7 @@ class DialogueService {
                     : strings.getString("instructions") + "\n" + strings.getString(request.character());
             if (!cow && !horse) instructions += "\nReply in " + Locale.forLanguageTag(request.language()).getDisplayName(Locale.ENGLISH)
                     + ". Keep the character and historical rules.";
+            if (GATEKEEPERS.contains(request.character())) instructions += "\n" + strings.getString("gate_actions");
             if ("bull".equals(request.character())) instructions += "\n" + strings.getString("bull_intent");
             String answer = provider.reply(instructions, request);
             if (!validText(answer, cow || horse ? 2000 : 16384)) throw new IllegalStateException("Invalid provider response");
@@ -59,15 +64,23 @@ class DialogueService {
                 }
                 return new Result(null, answer);
             }
+            boolean gatekeeper = GATEKEEPERS.contains(request.character());
             try {
                 JsonNode result = json.readTree(answer);
-                if (result == null || !result.isObject() || result.size() != 2
+                if (result == null || !result.isObject() || result.size() != (gatekeeper ? 3 : 2)
                         || !result.path("intent").isString() || !result.path("reply").isString())
                     throw new IllegalStateException("Invalid NPC response");
                 String intent = result.path("intent").asString();
                 String reply = result.path("reply").asString().trim();
-                if ("end".equals(intent) && reply.isEmpty()) return new Result(null, "end");
-                if ("continue".equals(intent) && validText(reply, 2000)) return new Result(reply, null);
+                String action = null;
+                if (gatekeeper) {
+                    if (!result.path("action").isString() || !GATE_ACTIONS.contains(result.path("action").asString()))
+                        throw new IllegalStateException("Invalid NPC response");
+                    action = result.path("action").asString();
+                    if ("none".equals(action)) action = null;
+                }
+                if ("end".equals(intent) && reply.isEmpty() && action == null) return new Result(null, "end");
+                if ("continue".equals(intent) && validText(reply, 2000)) return new Result(reply, null, action);
                 throw new IllegalStateException("Invalid NPC response");
             } catch (tools.jackson.core.JacksonException e) {
                 throw new IllegalStateException("Invalid NPC response", e);
@@ -79,6 +92,7 @@ class DialogueService {
 
     static boolean isCattle(String character) { return COWS.contains(character); }
     static boolean isHorse(String character) { return HORSES.contains(character); }
+    static boolean isGatekeeper(String character) { return GATEKEEPERS.contains(character); }
 
     private static void validate(ChatRequest request) {
         if (request == null || request.character() == null || !CHARACTERS.contains(request.character())
