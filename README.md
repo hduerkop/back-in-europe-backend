@@ -23,7 +23,7 @@ Do not put it in source control or the Android application. Optionally set
 
 The x1.nw-tech.eu deployment runs the container with host networking, while the
 backend remains bound to `127.0.0.1:8787`. Apache terminates HTTPS and proxies
-`/api/` to the backend. `deploy/apache.conf.example` uses the host's existing
+`/back-in-europe-api/` to the backend. `deploy/apache.conf.example` uses the host's existing
 wildcard certificate. Its virtual host is included before the wildcard virtual
 host in `/etc/apache2/sites-available/000-default.conf`; a backup of that file
 is at `/srv/back-in-europe/000-default.conf.before`.
@@ -54,7 +54,7 @@ docker run -d --name back-in-europe-backend --restart unless-stopped \
   back-in-europe-backend:local
 ```
 
-Check `https://x1.nw-tech.eu/api/health` and `docker logs
+Check `https://x1.nw-tech.eu/back-in-europe-api/health` and `docker logs
 back-in-europe-backend` after updating. If changing the shared API key, update
 the app's ignored `backend-access.properties` and rebuild the APK. The app
 uses HTTPS for both chat and translations; `adb reverse` is unnecessary.
