@@ -1,0 +1,10 @@
+<VirtualHost *:443>
+    ServerName x1.nw-tech.eu
+    DocumentRoot /srv/www/nw-tech.eu/html_inactive
+    LogLevel info
+    CustomLog /srv/www/nw-tech.eu/logs/access.log combined
+    Include /srv/www/nw-tech.eu/ssl/nw-tech.eu_ssl.conf
+
+    ProxyPass /api/ http://127.0.0.1:8787/
+    ProxyPassReverse /api/ http://127.0.0.1:8787/
+</VirtualHost>
