@@ -64,8 +64,9 @@ Horse messages are classified as approval, other, or an ending. The app usually
 shows silence for other messages, with an occasional snort, and uses an
 approving nicker for approval.
 The gatekeepers (`gatekeeper_inner`, `gatekeeper_outer`) use the human schema
-plus a required `action` (`none`, `open_gate`, `close_gate`, `raise_bridge`,
-`lower_bridge`); `/chat` includes `action` in the reply only when it is not `none`.
+plus a required `actions` array containing zero or more of `open_gate`, `close_gate`,
+`raise_bridge`, and `lower_bridge`, in request order. `/chat` includes `actions`
+only when the array is nonempty. Update the app and backend together to use this protocol.
 The configured OpenAI model must support Responses API structured outputs.
 Invalid, refused, or incomplete model responses are reported as errors rather
 than silently closing the conversation.

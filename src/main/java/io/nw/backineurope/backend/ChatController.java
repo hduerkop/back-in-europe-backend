@@ -21,12 +21,12 @@ class ChatController {
     Map<String, Boolean> health() { return Map.of("ok", true); }
 
     @PostMapping("/chat")
-    Map<String, String> chat(@RequestBody ChatRequest request) {
+    Map<String, Object> chat(@RequestBody ChatRequest request) {
         try {
             DialogueService.Result result = dialogue.reply(request);
             if (result.intent() != null) return Map.of("intent", result.intent());
-            return result.action() == null ? Map.of("reply", result.reply())
-                    : Map.of("reply", result.reply(), "action", result.action());
+            return result.actions().isEmpty() ? Map.of("reply", result.reply())
+                    : Map.of("reply", result.reply(), "actions", result.actions());
         } catch (ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {

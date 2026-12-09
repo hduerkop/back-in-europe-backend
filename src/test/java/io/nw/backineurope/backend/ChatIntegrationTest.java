@@ -61,12 +61,12 @@ class ChatIntegrationTest {
 
     @Test void gatekeepersReturnValidatedActions() throws Exception {
         when(provider.reply(any(), any())).thenReturn(
-                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"action\":\"lower_bridge\"}",
-                "{\"intent\":\"continue\",\"reply\":\"Closed.\",\"action\":\"none\"}");
+                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"actions\":[\"lower_bridge\",\"open_gate\"]}",
+                "{\"intent\":\"continue\",\"reply\":\"Closed.\",\"actions\":[]}");
         HttpClient client = HttpClient.newHttpClient();
         String body = "{\"character\":\"gatekeeper_outer\",\"language\":\"en\",\"message\":\"Lower it\",\"history\":[]}";
         String first = post(client, body).body();
-        assertTrue(first.contains("\"action\":\"lower_bridge\"") && first.contains("\"reply\":\"Aye.\""));
+        assertTrue(first.contains("\"actions\":[\"lower_bridge\",\"open_gate\"]") && first.contains("\"reply\":\"Aye.\""));
         assertEquals("{\"reply\":\"Closed.\"}", post(client, body).body());
     }
 

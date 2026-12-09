@@ -50,6 +50,10 @@ class OpenAiProviderTest {
             assertTrue(!dialogueFormat.path("schema").path("additionalProperties").asBoolean());
             assertEquals("continue", dialogueFormat.path("schema").path("properties").path("intent").path("enum").get(0).asString());
             assertEquals("end", dialogueFormat.path("schema").path("properties").path("intent").path("enum").get(1).asString());
+            provider.reply("Gatekeeper", new ChatRequest("gatekeeper_outer", "en", "Open", List.of()));
+            JsonNode actions = sent.get().path("text").path("format").path("schema").path("properties").path("actions");
+            assertEquals("array", actions.path("type").asString());
+            assertEquals(DialogueService.GATE_ACTIONS.size(), actions.path("items").path("enum").size());
             OpenAiProvider luna = new OpenAiProvider(mapper, "test-key", "gpt-6-luna", uri);
             assertEquals("{\"intent\":\"continue\",\"reply\":\"Welcome.\"}", luna.reply("Stay in character", request));
             assertEquals("none", sent.get().path("reasoning").path("effort").asString());

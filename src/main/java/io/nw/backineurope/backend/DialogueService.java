@@ -1,6 +1,7 @@
 package io.nw.backineurope.backend;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
@@ -19,9 +20,9 @@ class DialogueService {
             Set.of("blacksmith", "stable_boy", "milkmaid", "innkeeper", "innkeeper_wife",
                     "cow_one", "cow_two", "cow_three", "cow_four", "bull",
                     "horse_one", "horse_two", "horse_three", "gatekeeper_inner", "gatekeeper_outer");
-                        private static final Set<String> GATEKEEPERS = Set.of("gatekeeper_inner", "gatekeeper_outer");
-                        static final List<String> GATE_ACTIONS = List.of("none", "open_gate", "close_gate", "raise_bridge", "lower_bridge");
-                        private static final Set<String> COWS = Set.of("cow_one", "cow_two", "cow_three", "cow_four", "bull");
+    private static final Set<String> GATEKEEPERS = Set.of("gatekeeper_inner", "gatekeeper_outer");
+    static final List<String> GATE_ACTIONS = List.of("open_gate", "close_gate", "raise_bridge", "lower_bridge");
+    private static final Set<String> COWS = Set.of("cow_one", "cow_two", "cow_three", "cow_four", "bull");
     private static final Set<String> HORSES = Set.of("horse_one", "horse_two", "horse_three");
     static final List<String> CATTLE_INTENTS = List.of("question", "affirmative", "confused", "other", "end");
     static final List<String> HORSE_INTENTS = List.of("approve", "other", "end");
@@ -32,8 +33,8 @@ class DialogueService {
 
     DialogueService(DialogueProvider provider) { this.provider = provider; }
 
-    record Result(String reply, String intent, String action) {
-        Result(String reply, String intent) { this(reply, intent, null); }
+    record Result(String reply, String intent, List<String> actions) {
+        Result(String reply, String intent) { this(reply, intent, List.of()); }
     }
 
     Result reply(ChatRequest request) {
@@ -72,15 +73,20 @@ class DialogueService {
                     throw new IllegalStateException("Invalid NPC response");
                 String intent = result.path("intent").asString();
                 String reply = result.path("reply").asString().trim();
-                String action = null;
+                List<String> actions = new ArrayList<>();
                 if (gatekeeper) {
-                    if (!result.path("action").isString() || !GATE_ACTIONS.contains(result.path("action").asString()))
+                    JsonNode requested = result.path("actions");
+                    if (!requested.isArray() || requested.size() > GATE_ACTIONS.size())
                         throw new IllegalStateException("Invalid NPC response");
-                    action = result.path("action").asString();
-                    if ("none".equals(action)) action = null;
+                    for (JsonNode action : requested) {
+                        if (!action.isString() || !GATE_ACTIONS.contains(action.asString())
+                                || actions.contains(action.asString()))
+                            throw new IllegalStateException("Invalid NPC response");
+                        actions.add(action.asString());
+                    }
                 }
-                if ("end".equals(intent) && reply.isEmpty() && action == null) return new Result(null, "end");
-                if ("continue".equals(intent) && validText(reply, 2000)) return new Result(reply, null, action);
+                if ("end".equals(intent) && reply.isEmpty() && actions.isEmpty()) return new Result(null, "end");
+                if ("continue".equals(intent) && validText(reply, 2000)) return new Result(reply, null, List.copyOf(actions));
                 throw new IllegalStateException("Invalid NPC response");
             } catch (tools.jackson.core.JacksonException e) {
                 throw new IllegalStateException("Invalid NPC response", e);

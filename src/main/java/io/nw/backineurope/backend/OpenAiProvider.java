@@ -86,7 +86,8 @@ class OpenAiProvider implements DialogueProvider, TranslationProvider {
             properties.put("intent", Map.of("type", "string", "enum", List.of("continue", "end")));
             properties.put("reply", Map.of("type", "string"));
             if (DialogueService.isGatekeeper(request.character()))
-                properties.put("action", Map.of("type", "string", "enum", DialogueService.GATE_ACTIONS));
+                properties.put("actions", Map.of("type", "array", "items",
+                        Map.of("type", "string", "enum", DialogueService.GATE_ACTIONS)));
             Map<String, Object> schema = Map.of("type", "object", "properties", properties,
                     "required", List.copyOf(properties.keySet()), "additionalProperties", false);
             parameters.put("text", Map.of("format",

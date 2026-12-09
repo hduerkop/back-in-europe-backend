@@ -33,18 +33,20 @@ class NpcPersonalityTest {
 
     @Test void gatekeeperActionsAreValidatedAndOtherCharactersRejectThem() {
         DialogueService.Result ok = new DialogueService((p, r) ->
-                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"action\":\"open_gate\"}")
+                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"actions\":[\"lower_bridge\",\"open_gate\"]}")
                 .reply(new ChatRequest("gatekeeper_inner", "en", "Open", List.of()));
-        assertEquals("open_gate", ok.action());
+        assertEquals(List.of("lower_bridge", "open_gate"), ok.actions());
         for (String invalid : List.of("{\"intent\":\"continue\",\"reply\":\"Aye.\"}",
-                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"action\":\"fly\"}",
-                "{\"intent\":\"end\",\"reply\":\"\",\"action\":\"open_gate\"}")) {
+                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"actions\":\"open_gate\"}",
+                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"actions\":[\"fly\"]}",
+                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"actions\":[\"open_gate\",\"open_gate\"]}",
+                "{\"intent\":\"end\",\"reply\":\"\",\"actions\":[\"open_gate\"]}")) {
             DialogueService service = new DialogueService((p, r) -> invalid);
             assertThrows(IllegalStateException.class,
                     () -> service.reply(new ChatRequest("gatekeeper_inner", "en", "Open", List.of())));
         }
         DialogueService smith = new DialogueService((p, r) ->
-                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"action\":\"open_gate\"}");
+                "{\"intent\":\"continue\",\"reply\":\"Aye.\",\"actions\":[\"open_gate\"]}");
         assertThrows(IllegalStateException.class,
                 () -> smith.reply(new ChatRequest("blacksmith", "en", "Open", List.of())));
     }
