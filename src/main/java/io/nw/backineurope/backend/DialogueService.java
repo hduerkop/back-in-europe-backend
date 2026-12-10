@@ -34,7 +34,7 @@ class DialogueService {
 
     DialogueService(DialogueProvider provider) { this.provider = provider; }
 
-    static final List<String> TRADE_ACTIONS = List.of("none", "list", "buy");
+    static final List<String> TRADE_ACTIONS = List.of("none", "list", "buy", "sell");
 
     record Result(String reply, String intent, List<String> actions, Map<String, Object> trade) {
         Result(String reply, String intent) { this(reply, intent, List.of(), null); }
@@ -134,18 +134,40 @@ class DialogueService {
         return request.shopper().room().getOrDefault(item, 0);
     }
 
+    private static int owned(ChatRequest request, String item) {
+        if (request.shopper() == null || request.shopper().owned() == null) return 0;
+        Integer count = request.shopper().owned().get(item);
+        return count == null ? 0 : count;
+    }
+
+    /** Items this character would take from the player: everything known that they do not sell themselves. */
+    private static List<String> wanted(String character) {
+        List<String> stock = Shop.stock(character);
+        return Shop.items().stream().filter(item -> !stock.contains(item)).toList();
+    }
+
     private static String tradeInstructions(ResourceBundle strings, ChatRequest request) {
         List<String> stock = Shop.stock(request.character());
         StringBuilder text = new StringBuilder(strings.getString("trade_rules")).append('\n');
-        if (stock.isEmpty()) return text.append(strings.getString("trade_empty")).toString();
+        if (stock.isEmpty()) text.append(strings.getString("trade_empty")).append('\n');
         StringBuilder wares = new StringBuilder(), room = new StringBuilder();
         for (String item : stock) {
             if (!wares.isEmpty()) { wares.append(", "); room.append(", "); }
             wares.append(item).append(" for ").append(Shop.price(item)).append(" coin(s) each");
             room.append(item).append(": ").append(room(request, item));
         }
-        return text.append(String.format(strings.getString("trade_stock"), wares))
-                .append('\n').append(String.format(strings.getString("trade_shopper"), coins(request), room)).toString();
+        if (!stock.isEmpty()) {
+            text.append(String.format(strings.getString("trade_stock"), wares)).append('\n')
+                    .append(String.format(strings.getString("trade_shopper"), coins(request), room)).append('\n');
+        }
+        StringBuilder bought = new StringBuilder(), owned = new StringBuilder();
+        for (String item : wanted(request.character())) {
+            if (!bought.isEmpty()) { bought.append(", "); owned.append(", "); }
+            bought.append(item).append(" for ").append(Shop.price(item)).append(" coin(s) each");
+            owned.append(item).append(": ").append(owned(request, item));
+        }
+        if (bought.isEmpty()) return text.append(strings.getString("trade_no_buying")).toString();
+        return text.append(String.format(strings.getString("trade_buying"), bought, owned)).toString();
     }
 
     /** Validates the model's trade proposal against the catalogue and the player's means. */
@@ -169,6 +191,17 @@ class DialogueService {
             return Map.of("action", "list", "offers", offers);
         }
         String item = node.path("item").asString();
+        if ("sell".equals(action)) {
+            if (!wanted(request.character()).contains(item))
+                throw new TradeRejected("You do not buy that item, so the sell action is not allowed.");
+            int owns = owned(request, item);
+            int count = node.path("quantity").isNumber() ? node.path("quantity").asInt(0) : 0;
+            if (count < 1 || count > owns)
+                throw new TradeRejected(owns <= 0 ? "The player has none of that item, so that sale is impossible. Choose trade action none and say so in character; do not claim a sale."
+                        : "The player owns only " + owns + " of that item, so that sale is impossible. Choose trade action none"
+                        + " (or a smaller valid quantity) and say in character why; do not claim a sale.");
+            return Map.of("action", "sell", "item", item, "quantity", count, "price", Shop.price(item));
+        }
         if (!stock.contains(item)) throw new TradeRejected("The requested item is not something you sell, so buy is not allowed.");
         int quantity = node.path("quantity").isNumber() ? node.path("quantity").asInt(0) : 0;
         long affordable = coins(request) / Shop.price(item);
@@ -199,6 +232,11 @@ class DialogueService {
         if (shopper != null && (shopper.coins() == null || shopper.coins() < 0 || shopper.room() == null
                 || shopper.room().size() > Shop.items().size()
                 || shopper.room().entrySet().stream().anyMatch(e -> !Shop.known(e.getKey()) || e.getValue() == null
+                        || e.getValue() < 0 || e.getValue() > Shop.STACK_LIMIT * Shop.INVENTORY_SLOTS))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        if (shopper != null && shopper.owned() != null && (shopper.owned().size() > Shop.items().size()
+                || shopper.owned().entrySet().stream().anyMatch(e -> !Shop.known(e.getKey()) || e.getValue() == null
                         || e.getValue() < 0 || e.getValue() > Shop.STACK_LIMIT * Shop.INVENTORY_SLOTS))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }

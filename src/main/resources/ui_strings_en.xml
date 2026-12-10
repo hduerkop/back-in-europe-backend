@@ -83,4 +83,6 @@
     <string name="trade_offer">%1$s (price: %2$d)</string>
     <string name="trade_bought">You bought %1$d × %2$s for %3$d coins.</string>
     <string name="trade_failed">The purchase could not be completed.</string>
+    <string name="trade_sold">You sold %1$d × %2$s for %3$d coins.</string>
+    <string name="trade_sell_failed">The sale could not be completed.</string>
 </resources>

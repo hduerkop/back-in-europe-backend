@@ -113,12 +113,14 @@ plus a required `actions` array containing zero or more of `open_gate`, `close_g
 only when the array is nonempty. Update the app and backend together to use this protocol.
 The configured OpenAI model must support Responses API structured outputs.
 
-Human NPCs also return a `trade` object (`action` none/list/buy, `item`,
+Human NPCs also return a `trade` object (`action` none/list/buy/sell, `item`,
 `quantity`). The optional request field `shopper` (`coins`, `room`: item to
-additional units that fit) lets the server validate it against the catalogue in
-`Shop` (currently only the milkmaid sells milk, 1 coin). An impossible sale is
-retried once with a correction, then reported as 502. `/chat` adds `trade` for
-`list` (`offers`) and `buy` (`item`, `quantity`, `price`) only.
+additional units that fit, `owned`: item to units the player holds) lets the
+server validate it against the catalogue in `Shop` (currently only the milkmaid
+sells milk, 1 coin). Every human buys the items they do not sell themselves at
+the catalogue price, with unlimited coins. An impossible trade is retried once
+with a correction, then reported as 502. `/chat` adds `trade` for `list`
+(`offers`), `buy` and `sell` (`item`, `quantity`, `price`) only.
 
 Save games: `GET /state/{uuid}` (200 or 404) and `PUT /state/{uuid}` (204) store
 one validated JSON file per anonymous player id in `game.save.dir`

@@ -86,6 +86,23 @@ class TradeAndStateTest {
         assertEquals("{\"reply\":\"Sorry, nothing.\"}", chat("blacksmith", RICH));
     }
 
+    @Test void othersBuyItemsButSellersDoNot() throws Exception {
+        String owns = ",\"shopper\":{\"coins\":0,\"room\":{\"milk\":10},\"owned\":{\"milk\":4}}";
+        String sell = "{\"intent\":\"continue\",\"reply\":\"Deal.\",\"trade\":{\"action\":\"sell\",\"item\":\"milk\",\"quantity\":3}}";
+        when(provider.reply(any(), any())).thenReturn(sell);
+        String done = chat("blacksmith", owns);
+        assertTrue(done.contains("\"action\":\"sell\"") && done.contains("\"quantity\":3") && done.contains("\"price\":1"), done);
+        // the milkmaid never buys milk back; the second answer is the corrected one
+        when(provider.reply(any(), any())).thenReturn(sell,
+                "{\"intent\":\"continue\",\"reply\":\"No, thank you.\",\"trade\":{\"action\":\"none\",\"item\":\"none\",\"quantity\":0}}");
+        assertEquals("{\"reply\":\"No, thank you.\"}", chat("milkmaid", owns));
+        // selling more than owned is rejected as well
+        when(provider.reply(any(), any())).thenReturn(sell,
+                "{\"intent\":\"continue\",\"reply\":\"You lack milk.\",\"trade\":{\"action\":\"none\",\"item\":\"none\",\"quantity\":0}}");
+        assertEquals("{\"reply\":\"You lack milk.\"}",
+                chat("blacksmith", ",\"shopper\":{\"coins\":0,\"room\":{\"milk\":10},\"owned\":{\"milk\":2}}"));
+    }
+
     @Test void rejectsBadShopper() throws Exception {
         assertEquals(400, send("POST", "/chat", "{\"character\":\"milkmaid\",\"language\":\"en\",\"message\":\"x\","
                 + "\"history\":[],\"shopper\":{\"coins\":-1,\"room\":{}}}").statusCode());
