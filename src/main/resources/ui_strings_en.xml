@@ -74,4 +74,13 @@
     <string name="chat_busy">The conversation service is busy. Please try again shortly.</string>
     <string name="chat_server_error">The conversation service could not answer. Check the server and try again.</string>
     <string name="chat_connection_error">Cannot reach the conversation service. Start the server and set up the device connection.</string>
+    <string name="inventory">Inventory</string>
+    <string name="inventory_icon">&#127890;</string>
+    <string name="inventory_empty">Your bags are empty.</string>
+    <string name="inventory_stack">%1$s × %2$d</string>
+    <string name="item_milk">Milk</string>
+    <string name="item_unknown">Unknown item</string>
+    <string name="trade_offer">%1$s (price: %2$d)</string>
+    <string name="trade_bought">You bought %1$d × %2$s for %3$d coins.</string>
+    <string name="trade_failed">The purchase could not be completed.</string>
 </resources>
