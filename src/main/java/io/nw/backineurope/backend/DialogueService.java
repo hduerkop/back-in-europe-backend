@@ -75,20 +75,26 @@ class DialogueService {
                 return new Result(null, answer);
             }
             try {
-                return human(answer, request);
+                return human(answer, request, true);
             } catch (TradeRejected rejected) {
-                // One correction attempt: the model proposed a sale the player cannot make.
-                String corrected = provider.reply(instructions + "\n"
-                        + String.format(strings.getString("trade_retry"), rejected.getMessage()), request);
-                if (!validText(corrected, 16384)) throw new IllegalStateException("Invalid provider response");
-                return human(corrected.trim(), request);
+                // The model proposed a trade the player cannot make; correct it twice, then drop the trade.
+                TradeRejected last = rejected;
+                String corrected = answer;
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    corrected = provider.reply(instructions + "\n"
+                            + String.format(strings.getString("trade_retry"), last.getMessage()), request);
+                    if (!validText(corrected, 16384)) throw new IllegalStateException("Invalid provider response");
+                    try { return human(corrected.trim(), request, true); }
+                    catch (TradeRejected again) { last = again; }
+                }
+                return human(corrected.trim(), request, false);
             }
         } finally {
             synchronized (this) { active = false; }
         }
     }
 
-    private Result human(String answer, ChatRequest request) {
+    private Result human(String answer, ChatRequest request, boolean strict) {
         boolean gatekeeper = GATEKEEPERS.contains(request.character());
         try {
             JsonNode result = json.readTree(answer);
@@ -114,7 +120,9 @@ class DialogueService {
                     actions.add(action.asString());
                 }
             }
-            Map<String, Object> trade = trade(result.get("trade"), request);
+            Map<String, Object> trade;
+            try { trade = trade(result.get("trade"), request); }
+            catch (TradeRejected e) { if (strict) throw e; trade = null; }
             if ("end".equals(intent) && reply.isEmpty() && actions.isEmpty() && trade == null)
                 return new Result(null, "end");
             if ("continue".equals(intent) && validText(reply, 2000))

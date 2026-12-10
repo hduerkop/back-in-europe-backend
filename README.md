@@ -120,8 +120,8 @@ units the player earlier sold to this NPC, which the NPC offers again at the
 same price; saved in the state as `resale`) lets the
 server validate it against the catalogue in `Shop` (currently only the milkmaid
 sells milk, 1 coin). Every human buys the items they do not sell themselves at
-the catalogue price, with unlimited coins. An impossible trade is retried once
-with a correction, then reported as 502. `/chat` adds `trade` for `list`
+the catalogue price, with unlimited coins. An impossible trade is retried twice
+with a correction, then the trade is dropped and only the reply is returned. `/chat` adds `trade` for `list`
 (`offers`), `buy` and `sell` (`item`, `quantity`, `price`) only.
 
 Save games: `GET /state/{uuid}` (200 or 404) and `PUT /state/{uuid}` (204) store

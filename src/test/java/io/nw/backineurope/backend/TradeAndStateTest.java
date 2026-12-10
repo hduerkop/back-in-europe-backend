@@ -71,12 +71,14 @@ class TradeAndStateTest {
         verify(provider, times(2)).reply(any(), any());
     }
 
-    @Test void stubbornModelEndsAsBadGateway() throws Exception {
+    @Test void stubbornModelLosesItsTrade() throws Exception {
         when(provider.reply(any(), any())).thenReturn(
                 "{\"intent\":\"continue\",\"reply\":\"Sure.\",\"trade\":{\"action\":\"buy\",\"item\":\"milk\",\"quantity\":1}}");
         HttpResponse<String> response = send("POST", "/chat", "{\"character\":\"milkmaid\",\"language\":\"en\","
                 + "\"message\":\"Milk\",\"history\":[],\"shopper\":{\"coins\":0,\"room\":{\"milk\":4}}}");
-        assertEquals(502, response.statusCode());
+        assertEquals(200, response.statusCode());
+        assertEquals("{\"reply\":\"Sure.\"}", response.body());
+        verify(provider, times(3)).reply(any(), any());
     }
 
     @Test void othersHaveNothingToSell() throws Exception {
