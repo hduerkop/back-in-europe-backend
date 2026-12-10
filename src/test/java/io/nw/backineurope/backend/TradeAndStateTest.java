@@ -103,6 +103,19 @@ class TradeAndStateTest {
                 chat("blacksmith", ",\"shopper\":{\"coins\":0,\"room\":{\"milk\":10},\"owned\":{\"milk\":2}}"));
     }
 
+    @Test void resoldGoodsCanBeBoughtBack() throws Exception {
+        String shop = ",\"shopper\":{\"coins\":9,\"room\":{\"milk\":10},\"owned\":{\"milk\":0},\"resale\":{\"milk\":4}}";
+        when(provider.reply(any(), any())).thenReturn(
+                "{\"intent\":\"continue\",\"reply\":\"Take them.\",\"trade\":{\"action\":\"buy\",\"item\":\"milk\",\"quantity\":4}}");
+        String bought = chat("blacksmith", shop);
+        assertTrue(bought.contains("\"action\":\"buy\"") && bought.contains("\"quantity\":4"), bought);
+        // more than was resold to him is rejected
+        when(provider.reply(any(), any())).thenReturn(
+                "{\"intent\":\"continue\",\"reply\":\"Take them.\",\"trade\":{\"action\":\"buy\",\"item\":\"milk\",\"quantity\":5}}",
+                "{\"intent\":\"continue\",\"reply\":\"Only four.\",\"trade\":{\"action\":\"none\",\"item\":\"none\",\"quantity\":0}}");
+        assertEquals("{\"reply\":\"Only four.\"}", chat("blacksmith", shop));
+    }
+
     @Test void rejectsBadShopper() throws Exception {
         assertEquals(400, send("POST", "/chat", "{\"character\":\"milkmaid\",\"language\":\"en\",\"message\":\"x\","
                 + "\"history\":[],\"shopper\":{\"coins\":-1,\"room\":{}}}").statusCode());
@@ -122,6 +135,10 @@ class TradeAndStateTest {
         assertEquals(200, loaded.statusCode());
         assertTrue(loaded.body().contains("\"count\":12") && loaded.body().contains("\"coins\":7"), loaded.body());
         assertTrue(Files.exists(SAVES.resolve(id + ".json")));
+        String withResale = STATE.replace("\"inventory\"", "\"resale\":{\"blacksmith\":{\"milk\":7}},\"inventory\"");
+        assertEquals(204, send("PUT", "/state/" + id, withResale).statusCode());
+        assertTrue(send("GET", "/state/" + id, null).body().contains("\"resale\":{\"blacksmith\":{\"milk\":7}}"));
+        assertEquals(400, send("PUT", "/state/" + id, withResale.replace("\"milk\":7", "\"gold\":7")).statusCode());
     }
 
     @Test void rejectsInvalidStateAndIds() throws Exception {

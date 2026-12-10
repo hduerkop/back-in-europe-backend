@@ -142,6 +142,25 @@ class GameStateService {
             slots.add(s);
         }
         out.put("inventory", slots);
+        JsonNode resale = state.get("resale");
+        Map<String, Object> traders = new LinkedHashMap<>();
+        if (resale != null && !resale.isNull()) {
+            if (!resale.isObject() || resale.size() > 64) throw new Invalid();
+            for (Map.Entry<String, JsonNode> trader : resale.properties()) {
+                JsonNode goods = trader.getValue();
+                if (!ENTITY_ID.matcher(trader.getKey()).matches() || !goods.isObject()
+                        || goods.size() > Shop.items().size()) throw new Invalid();
+                Map<String, Object> held = new LinkedHashMap<>();
+                for (Map.Entry<String, JsonNode> good : goods.properties()) {
+                    JsonNode count = good.getValue();
+                    if (!Shop.known(good.getKey()) || !count.isIntegralNumber() || count.asLong() < 1
+                            || count.asLong() > 1_000_000_000L) throw new Invalid();
+                    held.put(good.getKey(), count.asInt());
+                }
+                if (!held.isEmpty()) traders.put(trader.getKey(), held);
+            }
+        }
+        out.put("resale", traders);
         return out;
     }
 }

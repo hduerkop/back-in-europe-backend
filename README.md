@@ -115,7 +115,9 @@ The configured OpenAI model must support Responses API structured outputs.
 
 Human NPCs also return a `trade` object (`action` none/list/buy/sell, `item`,
 `quantity`). The optional request field `shopper` (`coins`, `room`: item to
-additional units that fit, `owned`: item to units the player holds) lets the
+additional units that fit, `owned`: item to units the player holds, `resale`:
+units the player earlier sold to this NPC, which the NPC offers again at the
+same price; saved in the state as `resale`) lets the
 server validate it against the catalogue in `Shop` (currently only the milkmaid
 sells milk, 1 coin). Every human buys the items they do not sell themselves at
 the catalogue price, with unlimited coins. An impossible trade is retried once
