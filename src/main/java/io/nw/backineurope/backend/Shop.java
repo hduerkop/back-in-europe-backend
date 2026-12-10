@@ -7,7 +7,7 @@ import java.util.Map;
 final class Shop {
     static final int STACK_LIMIT = 99;
     static final int INVENTORY_SLOTS = 48;
-    private static final Map<String, Integer> PRICES = Map.of("milk", 1);
+    private static final Map<String, Integer> PRICES = Map.of("milk", 1, "not_milk", 1);
     private static final Map<String, List<String>> STOCK = Map.of("milkmaid", List.of("milk"));
 
     private Shop() {}
