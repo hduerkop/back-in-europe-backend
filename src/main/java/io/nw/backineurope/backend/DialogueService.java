@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
@@ -33,8 +34,15 @@ class DialogueService {
 
     DialogueService(DialogueProvider provider) { this.provider = provider; }
 
-    record Result(String reply, String intent, List<String> actions) {
-        Result(String reply, String intent) { this(reply, intent, List.of()); }
+    static final List<String> TRADE_ACTIONS = List.of("none", "list", "buy");
+
+    record Result(String reply, String intent, List<String> actions, Map<String, Object> trade) {
+        Result(String reply, String intent) { this(reply, intent, List.of(), null); }
+        Result(String reply, String intent, List<String> actions) { this(reply, intent, actions, null); }
+    }
+
+    private static final class TradeRejected extends IllegalStateException {
+        TradeRejected(String message) { super(message); }
     }
 
     Result reply(ChatRequest request) {
@@ -56,6 +64,7 @@ class DialogueService {
                     + ". Keep the character and historical rules.";
             if (GATEKEEPERS.contains(request.character())) instructions += "\n" + strings.getString("gate_actions");
             if ("bull".equals(request.character())) instructions += "\n" + strings.getString("bull_intent");
+            if (!cow && !horse) instructions += "\n" + tradeInstructions(strings, request);
             String answer = provider.reply(instructions, request);
             if (!validText(answer, cow || horse ? 2000 : 16384)) throw new IllegalStateException("Invalid provider response");
             answer = answer.trim();
@@ -65,35 +74,115 @@ class DialogueService {
                 }
                 return new Result(null, answer);
             }
-            boolean gatekeeper = GATEKEEPERS.contains(request.character());
             try {
-                JsonNode result = json.readTree(answer);
-                if (result == null || !result.isObject() || result.size() != (gatekeeper ? 3 : 2)
-                        || !result.path("intent").isString() || !result.path("reply").isString())
-                    throw new IllegalStateException("Invalid NPC response");
-                String intent = result.path("intent").asString();
-                String reply = result.path("reply").asString().trim();
-                List<String> actions = new ArrayList<>();
-                if (gatekeeper) {
-                    JsonNode requested = result.path("actions");
-                    if (!requested.isArray() || requested.size() > GATE_ACTIONS.size())
-                        throw new IllegalStateException("Invalid NPC response");
-                    for (JsonNode action : requested) {
-                        if (!action.isString() || !GATE_ACTIONS.contains(action.asString())
-                                || actions.contains(action.asString()))
-                            throw new IllegalStateException("Invalid NPC response");
-                        actions.add(action.asString());
-                    }
-                }
-                if ("end".equals(intent) && reply.isEmpty() && actions.isEmpty()) return new Result(null, "end");
-                if ("continue".equals(intent) && validText(reply, 2000)) return new Result(reply, null, List.copyOf(actions));
-                throw new IllegalStateException("Invalid NPC response");
-            } catch (tools.jackson.core.JacksonException e) {
-                throw new IllegalStateException("Invalid NPC response", e);
+                return human(answer, request);
+            } catch (TradeRejected rejected) {
+                // One correction attempt: the model proposed a sale the player cannot make.
+                String corrected = provider.reply(instructions + "\n"
+                        + String.format(strings.getString("trade_retry"), rejected.getMessage()), request);
+                if (!validText(corrected, 16384)) throw new IllegalStateException("Invalid provider response");
+                return human(corrected.trim(), request);
             }
         } finally {
             synchronized (this) { active = false; }
         }
+    }
+
+    private Result human(String answer, ChatRequest request) {
+        boolean gatekeeper = GATEKEEPERS.contains(request.character());
+        try {
+            JsonNode result = json.readTree(answer);
+            if (result == null || !result.isObject() || !result.path("intent").isString()
+                    || !result.path("reply").isString()
+                    || result.has("actions") != gatekeeper)
+                throw new IllegalStateException("Invalid NPC response");
+            for (var field : result.properties()) {
+                if (!List.of("intent", "reply", "actions", "trade").contains(field.getKey()))
+                    throw new IllegalStateException("Invalid NPC response");
+            }
+            String intent = result.path("intent").asString();
+            String reply = result.path("reply").asString().trim();
+            List<String> actions = new ArrayList<>();
+            if (gatekeeper) {
+                JsonNode requested = result.path("actions");
+                if (!requested.isArray() || requested.size() > GATE_ACTIONS.size())
+                    throw new IllegalStateException("Invalid NPC response");
+                for (JsonNode action : requested) {
+                    if (!action.isString() || !GATE_ACTIONS.contains(action.asString())
+                            || actions.contains(action.asString()))
+                        throw new IllegalStateException("Invalid NPC response");
+                    actions.add(action.asString());
+                }
+            }
+            Map<String, Object> trade = trade(result.get("trade"), request);
+            if ("end".equals(intent) && reply.isEmpty() && actions.isEmpty() && trade == null)
+                return new Result(null, "end");
+            if ("continue".equals(intent) && validText(reply, 2000))
+                return new Result(reply, null, List.copyOf(actions), trade);
+            throw new IllegalStateException("Invalid NPC response");
+        } catch (tools.jackson.core.JacksonException e) {
+            throw new IllegalStateException("Invalid NPC response", e);
+        }
+    }
+
+    private static long coins(ChatRequest request) {
+        return request.shopper() == null || request.shopper().coins() == null ? 0 : request.shopper().coins();
+    }
+
+    private static int room(ChatRequest request, String item) {
+        if (request.shopper() == null || request.shopper().room() == null) return 0;
+        return request.shopper().room().getOrDefault(item, 0);
+    }
+
+    private static String tradeInstructions(ResourceBundle strings, ChatRequest request) {
+        List<String> stock = Shop.stock(request.character());
+        StringBuilder text = new StringBuilder(strings.getString("trade_rules")).append('\n');
+        if (stock.isEmpty()) return text.append(strings.getString("trade_empty")).toString();
+        StringBuilder wares = new StringBuilder(), room = new StringBuilder();
+        for (String item : stock) {
+            if (!wares.isEmpty()) { wares.append(", "); room.append(", "); }
+            wares.append(item).append(" for ").append(Shop.price(item)).append(" coin(s) each");
+            room.append(item).append(": ").append(room(request, item));
+        }
+        return text.append(String.format(strings.getString("trade_stock"), wares))
+                .append('\n').append(String.format(strings.getString("trade_shopper"), coins(request), room)).toString();
+    }
+
+    /** Validates the model's trade proposal against the catalogue and the player's means. */
+    private static Map<String, Object> trade(JsonNode node, ChatRequest request) {
+        if (node == null || node.isNull()) return null;
+        if (!node.isObject() || !node.path("action").isString()
+                || !TRADE_ACTIONS.contains(node.path("action").asString()))
+            throw new IllegalStateException("Invalid NPC response");
+        String action = node.path("action").asString();
+        List<String> stock = Shop.stock(request.character());
+        if ("none".equals(action)) return null;
+        if ("list".equals(action)) {
+            if (stock.isEmpty()) throw new TradeRejected("You have nothing for sale, so the list action is not allowed.");
+            List<Map<String, Object>> offers = new ArrayList<>();
+            for (String item : stock) {
+                Map<String, Object> offer = new java.util.LinkedHashMap<>();
+                offer.put("item", item);
+                offer.put("price", Shop.price(item));
+                offers.add(offer);
+            }
+            return Map.of("action", "list", "offers", offers);
+        }
+        String item = node.path("item").asString();
+        if (!stock.contains(item)) throw new TradeRejected("The requested item is not something you sell, so buy is not allowed.");
+        int quantity = node.path("quantity").isNumber() ? node.path("quantity").asInt(0) : 0;
+        long affordable = coins(request) / Shop.price(item);
+        long most = Math.min(room(request, item), affordable);
+        if (quantity < 1 || quantity > most) throw rejection(most, affordable);
+        return Map.of("action", "buy", "item", item, "quantity", quantity, "price", Shop.price(item));
+    }
+
+    private static TradeRejected rejection(long most, long affordable) {
+        String why = most <= 0
+                ? (affordable <= 0 ? "The player cannot afford it" : "The player's bags are full")
+                : "The player can currently take at most " + most;
+        return new TradeRejected(why + ", so that purchase is impossible. Choose trade action none (or a smaller valid"
+                + " quantity if the player allows) and say in character why it cannot happen; do not claim a sale.");
     }
 
     static boolean isCattle(String character) { return COWS.contains(character); }
@@ -104,6 +193,13 @@ class DialogueService {
         if (request == null || request.character() == null || !CHARACTERS.contains(request.character())
                 || !TranslationService.validLocale(request.language()) || !validText(request.message(), 500)
                 || request.history() == null || request.history().size() > 6 || request.history().size() % 2 != 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        ChatRequest.Shopper shopper = request.shopper();
+        if (shopper != null && (shopper.coins() == null || shopper.coins() < 0 || shopper.room() == null
+                || shopper.room().size() > Shop.items().size()
+                || shopper.room().entrySet().stream().anyMatch(e -> !Shop.known(e.getKey()) || e.getValue() == null
+                        || e.getValue() < 0 || e.getValue() > Shop.STACK_LIMIT * Shop.INVENTORY_SLOTS))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         List<ChatRequest.Turn> history = request.history();

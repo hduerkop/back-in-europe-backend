@@ -25,8 +25,11 @@ class ChatController {
         try {
             DialogueService.Result result = dialogue.reply(request);
             if (result.intent() != null) return Map.of("intent", result.intent());
-            return result.actions().isEmpty() ? Map.of("reply", result.reply())
-                    : Map.of("reply", result.reply(), "actions", result.actions());
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("reply", result.reply());
+            if (!result.actions().isEmpty()) body.put("actions", result.actions());
+            if (result.trade() != null) body.put("trade", result.trade());
+            return body;
         } catch (ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {

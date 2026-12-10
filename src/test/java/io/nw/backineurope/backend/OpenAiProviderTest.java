@@ -46,7 +46,7 @@ class OpenAiProviderTest {
             JsonNode dialogueFormat = sent.get().path("text").path("format");
             assertEquals("npc_dialogue", dialogueFormat.path("name").asString());
             assertTrue(dialogueFormat.path("strict").asBoolean());
-            assertEquals(2, dialogueFormat.path("schema").path("required").size());
+            assertEquals(3, dialogueFormat.path("schema").path("required").size());
             assertTrue(!dialogueFormat.path("schema").path("additionalProperties").asBoolean());
             assertEquals("continue", dialogueFormat.path("schema").path("properties").path("intent").path("enum").get(0).asString());
             assertEquals("end", dialogueFormat.path("schema").path("properties").path("intent").path("enum").get(1).asString());

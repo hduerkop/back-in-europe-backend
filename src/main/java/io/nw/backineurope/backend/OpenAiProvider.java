@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,6 +86,11 @@ class OpenAiProvider implements DialogueProvider, TranslationProvider {
             Map<String, Object> properties = new java.util.LinkedHashMap<>();
             properties.put("intent", Map.of("type", "string", "enum", List.of("continue", "end")));
             properties.put("reply", Map.of("type", "string"));
+            properties.put("trade", Map.of("type", "object", "properties", Map.of(
+                    "action", Map.of("type", "string", "enum", DialogueService.TRADE_ACTIONS),
+                    "item", Map.of("type", "string", "enum", Stream.concat(Stream.of("none"), Shop.items().stream()).toList()),
+                    "quantity", Map.of("type", "integer")),
+                    "required", List.of("action", "item", "quantity"), "additionalProperties", false));
             if (DialogueService.isGatekeeper(request.character()))
                 properties.put("actions", Map.of("type", "array", "items",
                         Map.of("type", "string", "enum", DialogueService.GATE_ACTIONS)));

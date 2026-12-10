@@ -51,8 +51,12 @@ docker run -d --name back-in-europe-backend --restart unless-stopped \
   -e SPRING_CONFIG_IMPORT=file:/run/secrets/backend.properties -e GAME_API_REQUIRED=true \
   --mount type=bind,src=/srv/back-in-europe/secrets/backend.properties,dst=/run/secrets/backend.properties,readonly \
   --mount type=bind,src=/srv/back-in-europe/translations,dst=/app/translations \
+  --mount type=bind,src=/srv/back-in-europe/saves,dst=/data -e GAME_SAVE_DIR=/data \
   back-in-europe-backend:local
 ```
+
+The saves directory must exist and be writable by UID 10001
+(`mkdir -p /srv/back-in-europe/saves && chown 10001:10001 /srv/back-in-europe/saves`).
 
 Check `https://x1.nw-tech.eu/back-in-europe-api/health` and `docker logs
 back-in-europe-backend` after updating. If changing the shared API key, update
@@ -108,6 +112,18 @@ plus a required `actions` array containing zero or more of `open_gate`, `close_g
 `raise_bridge`, and `lower_bridge`, in request order. `/chat` includes `actions`
 only when the array is nonempty. Update the app and backend together to use this protocol.
 The configured OpenAI model must support Responses API structured outputs.
+
+Human NPCs also return a `trade` object (`action` none/list/buy, `item`,
+`quantity`). The optional request field `shopper` (`coins`, `room`: item to
+additional units that fit) lets the server validate it against the catalogue in
+`Shop` (currently only the milkmaid sells milk, 1 coin). An impossible sale is
+retried once with a correction, then reported as 502. `/chat` adds `trade` for
+`list` (`offers`) and `buy` (`item`, `quantity`, `price`) only.
+
+Save games: `GET /state/{uuid}` (200 or 404) and `PUT /state/{uuid}` (204) store
+one validated JSON file per anonymous player id in `game.save.dir`
+(`GAME_SAVE_DIR`, default `./saves`), capped at 1000 files. `/state` has its own
+rate limit of 60 requests per minute.
 Invalid, refused, or incomplete model responses are reported as errors rather
 than silently closing the conversation.
 

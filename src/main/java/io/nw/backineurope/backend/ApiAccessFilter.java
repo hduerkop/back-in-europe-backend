@@ -18,6 +18,8 @@ class ApiAccessFilter extends OncePerRequestFilter {
     private final byte[] key;
     private long windowStart;
     private int requests;
+    private long stateWindowStart;
+    private int stateRequests;
 
     ApiAccessFilter(@Value("${game.api.key:}") String key,
                     @Value("${game.api.required:false}") boolean required) {
@@ -32,7 +34,8 @@ class ApiAccessFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        if (key.length > 0 && !allowRequest()) {
+        boolean state = path.startsWith("/state/");
+        if (key.length > 0 && !(state ? allowState() : allowRequest())) {
             response.sendError(HttpStatus.TOO_MANY_REQUESTS.value());
             return;
         }
@@ -45,6 +48,15 @@ class ApiAccessFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
+    }
+
+    private synchronized boolean allowState() {
+        long now = System.currentTimeMillis();
+        if (now - stateWindowStart >= 60_000 || now < stateWindowStart) {
+            stateWindowStart = now;
+            stateRequests = 0;
+        }
+        return ++stateRequests <= 60;
     }
 
     private synchronized boolean allowRequest() {

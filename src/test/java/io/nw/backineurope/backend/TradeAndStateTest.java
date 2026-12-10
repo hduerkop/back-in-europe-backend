@@ -1,0 +1,122 @@
+package io.nw.backineurope.backend;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class TradeAndStateTest {
+    private static final Path SAVES = tempDir();
+    @LocalServerPort int port;
+    @MockitoBean OpenAiProvider provider;
+    private final HttpClient client = HttpClient.newHttpClient();
+
+    private static Path tempDir() {
+        try { return Files.createTempDirectory("saves"); } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+    }
+
+    @DynamicPropertySource static void props(DynamicPropertyRegistry registry) {
+        registry.add("game.save.dir", SAVES::toString);
+    }
+
+    private String chat(String character, String shopper) throws Exception {
+        return send("POST", "/chat", "{\"character\":\"" + character + "\",\"language\":\"en\",\"message\":\"Milk?\","
+                + "\"history\":[]" + shopper + "}").body();
+    }
+
+    private HttpResponse<String> send(String method, String path, String body) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("Content-Type", "application/json");
+        request.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static final String RICH = ",\"shopper\":{\"coins\":5,\"room\":{\"milk\":10}}";
+
+    @Test void milkmaidListsAndSells() throws Exception {
+        when(provider.reply(any(), any())).thenReturn(
+                "{\"intent\":\"continue\",\"reply\":\"Fresh milk.\",\"trade\":{\"action\":\"list\",\"item\":\"none\",\"quantity\":0}}",
+                "{\"intent\":\"continue\",\"reply\":\"Gladly.\",\"trade\":{\"action\":\"buy\",\"item\":\"milk\",\"quantity\":3}}");
+        String list = chat("milkmaid", RICH);
+        assertTrue(list.contains("\"offers\":[{\"item\":\"milk\",\"price\":1}]"), list);
+        String buy = chat("milkmaid", RICH);
+        assertTrue(buy.contains("\"action\":\"buy\"") && buy.contains("\"quantity\":3"), buy);
+    }
+
+    @Test void impossibleSalesAreRetriedThenRejected() throws Exception {
+        when(provider.reply(any(), any())).thenReturn(
+                "{\"intent\":\"continue\",\"reply\":\"Sure.\",\"trade\":{\"action\":\"buy\",\"item\":\"milk\",\"quantity\":1}}",
+                "{\"intent\":\"continue\",\"reply\":\"Your bags are full.\",\"trade\":{\"action\":\"none\",\"item\":\"none\",\"quantity\":0}}");
+        String full = chat("milkmaid", ",\"shopper\":{\"coins\":5,\"room\":{\"milk\":0}}");
+        assertEquals("{\"reply\":\"Your bags are full.\"}", full);
+        verify(provider, times(2)).reply(any(), any());
+    }
+
+    @Test void stubbornModelEndsAsBadGateway() throws Exception {
+        when(provider.reply(any(), any())).thenReturn(
+                "{\"intent\":\"continue\",\"reply\":\"Sure.\",\"trade\":{\"action\":\"buy\",\"item\":\"milk\",\"quantity\":1}}");
+        HttpResponse<String> response = send("POST", "/chat", "{\"character\":\"milkmaid\",\"language\":\"en\","
+                + "\"message\":\"Milk\",\"history\":[],\"shopper\":{\"coins\":0,\"room\":{\"milk\":4}}}");
+        assertEquals(502, response.statusCode());
+    }
+
+    @Test void othersHaveNothingToSell() throws Exception {
+        when(provider.reply(any(), any())).thenReturn(
+                "{\"intent\":\"continue\",\"reply\":\"Sorry.\",\"trade\":{\"action\":\"list\",\"item\":\"none\",\"quantity\":0}}",
+                "{\"intent\":\"continue\",\"reply\":\"Sorry, nothing.\",\"trade\":{\"action\":\"none\",\"item\":\"none\",\"quantity\":0}}");
+        assertEquals("{\"reply\":\"Sorry, nothing.\"}", chat("blacksmith", RICH));
+    }
+
+    @Test void rejectsBadShopper() throws Exception {
+        assertEquals(400, send("POST", "/chat", "{\"character\":\"milkmaid\",\"language\":\"en\",\"message\":\"x\","
+                + "\"history\":[],\"shopper\":{\"coins\":-1,\"room\":{}}}").statusCode());
+        assertEquals(400, send("POST", "/chat", "{\"character\":\"milkmaid\",\"language\":\"en\",\"message\":\"x\","
+                + "\"history\":[],\"shopper\":{\"coins\":1,\"room\":{\"gold\":1}}}").statusCode());
+    }
+
+    private static final String STATE = "{\"coins\":7,\"player\":{\"x\":1.5,\"z\":2,\"yaw\":0.5,\"mounted\":null},"
+            + "\"gate\":{\"open\":false,\"bridge\":true},\"horses\":[{\"id\":\"freyr\",\"x\":1,\"z\":2}],"
+            + "\"cows\":[{\"id\":\"cow1\",\"x\":3,\"z\":4}],\"inventory\":[{\"slot\":5,\"item\":\"milk\",\"count\":12}]}";
+
+    @Test void savesAndLoadsState() throws Exception {
+        String id = UUID.randomUUID().toString();
+        assertEquals(404, send("GET", "/state/" + id, null).statusCode());
+        assertEquals(204, send("PUT", "/state/" + id, STATE).statusCode());
+        HttpResponse<String> loaded = send("GET", "/state/" + id, null);
+        assertEquals(200, loaded.statusCode());
+        assertTrue(loaded.body().contains("\"count\":12") && loaded.body().contains("\"coins\":7"), loaded.body());
+        assertTrue(Files.exists(SAVES.resolve(id + ".json")));
+    }
+
+    @Test void rejectsInvalidStateAndIds() throws Exception {
+        String id = UUID.randomUUID().toString();
+        assertEquals(400, send("GET", "/state/not-a-uuid", null).statusCode());
+        assertEquals(400, send("PUT", "/state/..%2Fevil", STATE).statusCode());
+        assertEquals(400, send("PUT", "/state/" + id, STATE.replace("\"milk\"", "\"gold\"")).statusCode());
+        assertEquals(400, send("PUT", "/state/" + id, STATE.replace("\"count\":12", "\"count\":100")).statusCode());
+        assertEquals(400, send("PUT", "/state/" + id, STATE.replace("\"slot\":5", "\"slot\":48")).statusCode());
+        assertEquals(400, send("PUT", "/state/" + id, STATE.replace("\"coins\":7", "\"coins\":-1")).statusCode());
+        assertEquals(400, send("PUT", "/state/" + id, STATE.replace("\"x\":1.5", "\"x\":500")).statusCode());
+        assertEquals(400, send("PUT", "/state/" + id, "[]").statusCode());
+        assertFalse(Files.exists(SAVES.resolve(id + ".json")));
+    }
+}
