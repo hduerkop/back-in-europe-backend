@@ -118,6 +118,13 @@ class TradeAndStateTest {
         assertEquals("{\"reply\":\"Only four.\"}", chat("blacksmith", shop));
     }
 
+    @Test void sellingAllUsesTheOwnedAmount() throws Exception {
+        when(provider.reply(any(), any())).thenReturn(
+                "{\"intent\":\"continue\",\"reply\":\"All of it.\",\"trade\":{\"action\":\"sell\",\"item\":\"milk\",\"quantity\":-1}}");
+        String done = chat("blacksmith", ",\"shopper\":{\"coins\":0,\"room\":{\"milk\":10},\"owned\":{\"milk\":453}}");
+        assertTrue(done.contains("\"quantity\":453"), done);
+    }
+
     @Test void rejectsBadShopper() throws Exception {
         assertEquals(400, send("POST", "/chat", "{\"character\":\"milkmaid\",\"language\":\"en\",\"message\":\"x\","
                 + "\"history\":[],\"shopper\":{\"coins\":-1,\"room\":{}}}").statusCode());

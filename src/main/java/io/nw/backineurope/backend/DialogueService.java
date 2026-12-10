@@ -219,6 +219,7 @@ class DialogueService {
                 throw new TradeRejected("You do not buy that item, so the sell action is not allowed.");
             int owns = owned(request, item);
             int count = node.path("quantity").isNumber() ? node.path("quantity").asInt(0) : 0;
+            if (count == -1) count = owns;
             if (count < 1 || count > owns)
                 throw new TradeRejected(owns <= 0 ? "The player has none of that item, so that sale is impossible. Choose trade action none and say so in character; do not claim a sale."
                         : "The player owns only " + owns + " of that item, so that sale is impossible. Choose trade action none"
